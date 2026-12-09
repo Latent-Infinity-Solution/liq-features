@@ -406,7 +406,7 @@ def batch_bootstrap_mi(
                 random_state=seed,
             )
         except ValueError as e:
-            logger.warning(f"Bootstrap failed for {feat}: {e}")
+            logger.warning("Bootstrap failed for %s: %s", feat, e)
             return None
 
     # Use thread pool for parallel execution
@@ -428,7 +428,7 @@ def batch_bootstrap_mi(
                 if result is not None:
                     results.append(result)
             except Exception as e:
-                logger.warning(f"Bootstrap failed for {feat}: {e}")
+                logger.warning("Bootstrap failed for %s: %s", feat, e)
 
     # Sort by feature name for consistent ordering
     results.sort(key=lambda r: r.feature)
@@ -483,7 +483,7 @@ def batch_permutation_test(
                 random_state=seed,
             )
         except ValueError as e:
-            logger.warning(f"Permutation test failed for {feat}: {e}")
+            logger.warning("Permutation test failed for %s: %s", feat, e)
             return None
 
     with ThreadPoolExecutor(max_workers=n_jobs) as executor:
@@ -504,7 +504,7 @@ def batch_permutation_test(
                 if result is not None:
                     results.append(result)
             except Exception as e:
-                logger.warning(f"Permutation test failed for {feat}: {e}")
+                logger.warning("Permutation test failed for %s: %s", feat, e)
 
     results.sort(key=lambda r: r.feature)
     return results
@@ -564,7 +564,7 @@ def batch_paired_difference(
                 random_state=seed,
             )
         except ValueError as e:
-            logger.warning(f"Paired test failed for {feat}: {e}")
+            logger.warning("Paired test failed for %s: %s", feat, e)
             return None
 
     with ThreadPoolExecutor(max_workers=n_jobs) as executor:
@@ -585,7 +585,7 @@ def batch_paired_difference(
                 if result is not None:
                     results.append(result)
             except Exception as e:
-                logger.warning(f"Paired test failed for {feat}: {e}")
+                logger.warning("Paired test failed for %s: %s", feat, e)
 
     results.sort(key=lambda r: r.feature)
     return results
@@ -694,7 +694,7 @@ def run_significance_analysis(
         return callback
 
     # Stage 1: Bootstrap CI for close
-    logger.info(f"Running bootstrap CI for close target ({len(features)} features)")
+    logger.info("Running bootstrap CI for close target (%s features)", len(features))
     report.close_bootstrap = batch_bootstrap_mi(
         X,
         y_close,
@@ -708,7 +708,7 @@ def run_significance_analysis(
     )
 
     # Stage 2: Bootstrap CI for midrange
-    logger.info(f"Running bootstrap CI for midrange target ({len(features)} features)")
+    logger.info("Running bootstrap CI for midrange target (%s features)", len(features))
     report.midrange_bootstrap = batch_bootstrap_mi(
         X,
         y_midrange,
@@ -722,7 +722,7 @@ def run_significance_analysis(
     )
 
     # Stage 3: Permutation test for close
-    logger.info(f"Running permutation tests for close target ({len(features)} features)")
+    logger.info("Running permutation tests for close target (%s features)", len(features))
     report.close_permutation = batch_permutation_test(
         X,
         y_close,
@@ -735,7 +735,7 @@ def run_significance_analysis(
     )
 
     # Stage 4: Permutation test for midrange
-    logger.info(f"Running permutation tests for midrange target ({len(features)} features)")
+    logger.info("Running permutation tests for midrange target (%s features)", len(features))
     report.midrange_permutation = batch_permutation_test(
         X,
         y_midrange,
@@ -748,7 +748,7 @@ def run_significance_analysis(
     )
 
     # Stage 5: Paired difference tests
-    logger.info(f"Running paired difference tests ({len(features)} features)")
+    logger.info("Running paired difference tests (%s features)", len(features))
     report.paired_results = batch_paired_difference(
         X,
         y_close,
@@ -770,7 +770,9 @@ def run_significance_analysis(
         report.fdr_adjusted_p_values = adjusted
 
     logger.info(
-        f"Significance analysis complete: {report.n_significant_paired_fdr}/{len(features)} significant after FDR"
+        "Significance analysis complete: %s/%s significant after FDR",
+        report.n_significant_paired_fdr,
+        len(features),
     )
 
     return report

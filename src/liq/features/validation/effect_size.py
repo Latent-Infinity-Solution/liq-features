@@ -162,7 +162,7 @@ def cohens_d_ci(
         confidence_level=confidence_level,
     )
 
-    logger.info(f"Computing Cohen's d with {n_bootstrap} bootstrap iterations")
+    logger.info("Computing Cohen's d with %s bootstrap iterations", n_bootstrap)
 
     # Point estimate
     d = cohens_d(group1, group2)

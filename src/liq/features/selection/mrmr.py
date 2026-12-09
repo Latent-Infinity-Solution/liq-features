@@ -339,7 +339,7 @@ def mrmr_select(
 
     # Pre-filter features if too many (memory optimization)
     if max_features > 0 and n_features > max_features:
-        logger.info(f"Pre-filtering {n_features} features to top {max_features} by MI score")
+        logger.info("Pre-filtering %s features to top %s by MI score", n_features, max_features)
 
         if mi_scores is None:
             # Compute MI scores on-the-fly
@@ -371,7 +371,7 @@ def mrmr_select(
             return []
 
         X = X.select(feature_list)
-        logger.info(f"Reduced to {len(X.columns)} features for mRMR")
+        logger.info("Reduced to %s features for mRMR", len(X.columns))
 
     # Ensure K doesn't exceed available features
     K = min(K, len(feature_list))
@@ -405,7 +405,7 @@ def mrmr_select(
 
     # Step 3: Greedy mRMR selection
     if show_progress:
-        logger.info(f"Selecting {K} features...")
+        logger.info("Selecting %s features...", K)
 
     selected: list[str] = []
     selected_set: set[str] = set()
@@ -478,10 +478,10 @@ def mrmr_select(
             progress_callback(k + 1, K)
 
         if show_progress and (k + 1) % 10 == 0:
-            logger.info(f"Selected {k + 1}/{K} features")
+            logger.info("Selected %s/%s features", k + 1, K)
 
     if show_progress:
-        logger.info(f"mRMR selection complete: {len(selected)} features")
+        logger.info("mRMR selection complete: %s features", len(selected))
 
     if return_scores:
         scores_df = pl.DataFrame(score_records)

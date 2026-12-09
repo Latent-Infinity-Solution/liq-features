@@ -102,7 +102,7 @@ def mi_sensitivity_analysis(
             min_recommended=MIN_SAMPLES_WARNING,
         )
 
-    logger.debug(f"Computing MI at k values {k_values} for feature '{feature}'")
+    logger.debug("Computing MI at k values %s for feature '%s'", k_values, feature)
 
     # Compute MI at each k value
     mi_values = []

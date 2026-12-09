@@ -208,7 +208,7 @@ def rolling_mi_analysis(
         if corr < regime_threshold:
             regime_changes.append(i)
 
-    logger.info(f"Rolling MI analysis: {n_windows} windows, window_size={window_size}")
+    logger.info("Rolling MI analysis: %s windows, window_size=%s", n_windows, window_size)
     log_result(
         logger,
         "Temporal stability analysis complete",

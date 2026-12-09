@@ -54,7 +54,7 @@ def log_function_entry(
             safe_params[key] = f"<{type(value).__name__}>"
 
     param_str = ", ".join(f"{k}={v}" for k, v in safe_params.items())
-    logger.debug(f"Entering {func_name}({param_str})")
+    logger.debug("Entering %s(%s)", func_name, param_str)
 
 
 def log_function_exit(
@@ -70,9 +70,9 @@ def log_function_exit(
         result_summary: Optional summary of the result.
     """
     if result_summary:
-        logger.debug(f"Exiting {func_name}: {result_summary}")
+        logger.debug("Exiting %s: %s", func_name, result_summary)
     else:
-        logger.debug(f"Exiting {func_name}")
+        logger.debug("Exiting %s", func_name)
 
 
 def log_result(
@@ -89,7 +89,7 @@ def log_result(
     """
     if metrics:
         metric_str = ", ".join(f"{k}={v}" for k, v in metrics.items())
-        logger.info(f"{message}: {metric_str}")
+        logger.info("%s: %s", message, metric_str)
     else:
         logger.info(message)
 
@@ -108,7 +108,7 @@ def log_warning(
     """
     if context:
         context_str = ", ".join(f"{k}={v}" for k, v in context.items())
-        logger.warning(f"{message} ({context_str})")
+        logger.warning("%s (%s)", message, context_str)
     else:
         logger.warning(message)
 
