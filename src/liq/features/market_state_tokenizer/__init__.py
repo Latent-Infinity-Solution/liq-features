@@ -1,0 +1,43 @@
+"""Public codec contract namespace for market-state tokenization."""
+
+from .errors import (
+    ArtifactIncompatible,
+    AtomBudgetExceeded,
+    CalendarMismatch,
+    CandidateExhausted,
+    CodecUnavailable,
+    ConfigMismatch,
+    DegenerateModel,
+    FitWindowViolation,
+    GrammarViolation,
+    IncoherentInversion,
+    MarketStateCodecError,
+    PriorUnavailable,
+    RegistryViolation,
+    ResampleCapExhausted,
+    ResourceLimitExceeded,
+    SchemaMismatch,
+    UnboundSetting,
+    UnsupportedSetting,
+)
+
+__all__ = [
+    "ArtifactIncompatible",
+    "AtomBudgetExceeded",
+    "CalendarMismatch",
+    "CandidateExhausted",
+    "CodecUnavailable",
+    "ConfigMismatch",
+    "DegenerateModel",
+    "FitWindowViolation",
+    "GrammarViolation",
+    "IncoherentInversion",
+    "MarketStateCodecError",
+    "PriorUnavailable",
+    "RegistryViolation",
+    "ResampleCapExhausted",
+    "ResourceLimitExceeded",
+    "SchemaMismatch",
+    "UnboundSetting",
+    "UnsupportedSetting",
+]
