@@ -285,6 +285,7 @@ class CalendarKind(StrEnum):
 
 class PriceBasis(StrEnum):
     SPLIT_ADJUSTED_PRICE_RETURN = "split_adjusted_price_return"  # RI-16 reference basis
+    PROVIDER_ADJUSTED_AS_STORED = "provider_adjusted_as_stored"
     UNVERIFIED_RAW = "unverified_raw"  # DEV_SMOKE_ONLY with explicit basis uncertainty
     RELATIVE_ANCHOR = "relative_anchor"  # reconstructed path with an arbitrary anchor
 
