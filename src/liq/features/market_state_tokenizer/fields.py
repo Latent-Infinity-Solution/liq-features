@@ -7,6 +7,7 @@ registers only the option *names* it can compute and refuses every other name or
 * ``ScaleSettings.estimator = "rolling_rms"``: root mean square of the last ``lookback``
   eligible log returns. sigma_in consumes same-session close-to-close returns only; sigma_on
   consumes earlier overnight gaps ``log(O_first / C_prior_session)`` only.
+  The intraday estimator ``rolling_rms_fsum`` sums the squared returns with ``math.fsum``.
 * ``ScaleSettings.initialization = "typed_until_lookback"``: UNINITIALIZED with no eligible
   return and WARM_UP below ``lookback``; never seeded.
 * ``ScaleSettings.session_boundary_rule = "carry"``: the window persists across sessions.
@@ -736,6 +737,7 @@ class _Bound(NamedTuple):
     specs: tuple[FieldSpec, ...]
     calendar_id: str
     intraday_lookback: int
+    intraday_fsum: bool
     overnight_lookback: int
     sessions: int
     min_eligible: int
@@ -817,10 +819,11 @@ def _check_computable(binding: ConfigBinding) -> _Bound:
         settings = getattr(fa, scale_name)
         path = f"field_atom.{scale_name}"
         checks.append((f"{path}.lookback", settings.lookback, _is_count(settings.lookback, 1)))
-        checks.extend(
-            (f"{path}.{option}", getattr(settings, option), getattr(settings, option) in allowed)
-            for option, allowed in _SCALE_OPTIONS.items()
-        )
+        for option, allowed in _SCALE_OPTIONS.items():
+            if scale_name == "intraday_scale" and option == "estimator":
+                allowed = allowed | {"rolling_rms_fsum"}
+            value = getattr(settings, option)
+            checks.append((f"{path}.{option}", value, value in allowed))
     checks.extend(
         (f"field_atom.fields[{item.field_id.value}]", item.category, item.category in _COMPUTED)
         for item in specs
@@ -832,6 +835,7 @@ def _check_computable(binding: ConfigBinding) -> _Bound:
         specs,
         calendar.profile_id,
         require_bound(fa.intraday_scale.lookback, "field_atom.intraday_scale.lookback"),
+        fa.intraday_scale.estimator == "rolling_rms_fsum",
         require_bound(fa.overnight_scale.lookback, "field_atom.overnight_scale.lookback"),
         require_bound(base.sessions, "field_atom.volume_baseline.sessions"),
         require_bound(base.min_eligible_slots, "field_atom.volume_baseline.min_eligible_slots"),
@@ -1110,11 +1114,15 @@ def _close(entry: StateEntry, in_scope: bool) -> FieldValue:
     return FieldValue(S.VALUE, entry.values[0]) if in_scope and entry.values else _UNAVAILABLE
 
 
-def _scale(entry: StateEntry, lookback: int) -> FieldValue:
+def _scale(entry: StateEntry, bound: _Bound) -> FieldValue:
+    intraday = entry.component is K.INTRADAY_SCALE
+    lookback = bound.intraday_lookback if intraday else bound.overnight_lookback
     window = entry.values[-lookback:]
     if len(window) < lookback:
         return FieldValue(S.WARM_UP if window else S.UNINITIALIZED, None)
-    return FieldValue(S.VALUE, math.sqrt(sum(r * r for r in window) / lookback))
+    squares = (r * r for r in window)
+    total = math.fsum(squares) if intraday and bound.intraday_fsum else sum(squares)
+    return FieldValue(S.VALUE, math.sqrt(total / lookback))
 
 
 def _baseline(context: BarContext, state: _State, bound: _Bound) -> FieldValue:
@@ -1148,8 +1156,8 @@ def _priors(context: BarContext, state: _State, bound: _Bound, crossed: bool) ->
     return BarPriors(
         previous_close=_close(previous, previous.key == today and not crossed),
         previous_session_close=_close(session_close, session_close.key == last_session),
-        intraday_scale=_scale(state.singles[K.INTRADAY_SCALE], bound.intraday_lookback),
-        overnight_scale=_scale(state.singles[K.OVERNIGHT_SCALE], bound.overnight_lookback),
+        intraday_scale=_scale(state.singles[K.INTRADAY_SCALE], bound),
+        overnight_scale=_scale(state.singles[K.OVERNIGHT_SCALE], bound),
         volume_baseline=_baseline(context, state, bound),
     )
 
@@ -1450,7 +1458,7 @@ def _conditioning(
             band = FieldValue(S.VALUE, 2 * width * sd)  # a flat window is UNDEFINED
             out[F.RANGE_POSITION] = _standardize(bar.close - (mean - width * sd), band)
     if F.VOLATILITY_LEVEL in enabled:
-        sigma = _scale(state.singles[K.INTRADAY_SCALE], bound.intraday_lookback)
+        sigma = _scale(state.singles[K.INTRADAY_SCALE], bound)
         if sigma.value is None:
             out[F.VOLATILITY_LEVEL] = sigma
         elif sigma.value == 0:
@@ -1589,7 +1597,10 @@ def _compute(
     slots = {key: working.slots[key] for key in sorted(working.slots)}
     others = {key: working.others[key] for key in sorted(working.others)}
     entries = (*singles.values(), *slots.values(), *others.values())
-    carried = CarriedState(STATE_SCHEMA_VERSION, symbol, *bound.identity, through, entries)
+    field_atom, calendar, carry = bound.identity
+    carried = CarriedState(
+        STATE_SCHEMA_VERSION, symbol, field_atom, calendar, carry, through, entries
+    )
     inherited = set() if state is None else set(map(id, state.entries))  # checked on open
     unchecked = tuple(item for item in entries if id(item) not in inherited)
     _MEMO.opened = _Opened(carried, bound, _State(singles, slots, others, working.days), unchecked)

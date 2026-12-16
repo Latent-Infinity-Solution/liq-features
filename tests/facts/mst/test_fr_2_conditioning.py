@@ -15,6 +15,7 @@ import math
 import re
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
@@ -40,6 +41,7 @@ from .unit_builders.fr_1 import (
     config,
     context,
     reference,
+    scale,
     spec,
     state,
     typed,
@@ -56,7 +58,9 @@ def _config(
 ) -> c.MstConfig:
     by_id = {item.field_id: item for item in reference()}
     conditioning = tuple(dataclasses.replace(by_id[f], atom=atom_settings()) for f in enabled)
-    cfg = config((*(spec(f) for f in REQUIRED_PRIMITIVES), *conditioning), **field_atom)
+    cfg = config(
+        (*(spec(f) for f in REQUIRED_PRIMITIVES), *conditioning), disabled=None, **field_atom
+    )
     return dataclasses.replace(cfg, state=c.StateSettings(carry, 1))  # TEST-ONLY
 
 
@@ -292,6 +296,42 @@ def test_percent_b_uses_the_sma_and_population_sigma_of_the_last_twenty_closes()
 
 
 # --- volatility level log(sigma_in_t) -----------------------------------------------------
+
+
+def test_intraday_fsum_keeps_prior_and_updated_scales_consistent() -> None:
+    factors = (1_187_305_272.820613,) * 3 + (45_217_869.392273, 8_000_000.238418583)
+    window = tuple(math.log(x / 8_000_000.0) for x in factors) + (0.0,) * 73
+    truth = float(sum(Fraction(x * x) for x in window))
+    unit = dataclasses.replace(bar(), price_basis=c.PriceBasis.AS_TRADED)
+    for estimator in ("rolling_rms", "rolling_rms_fsum"):
+        cfg = _config(F.VOLATILITY_LEVEL, intraday_scale=scale(lookback=78, estimator=estimator))
+        binding = bind(cfg)
+        carried = state(cfg, previous_close=(1.0, SESSION), intraday=(0.0, *window[:-1]))
+        expected = math.sqrt(
+            (truth if estimator == "rolling_rms_fsum" else sum(x * x for x in window)) / 78
+        )
+        prior = fields.next_priors(unit.context, carried, binding)
+        assert prior.intraday_scale == value(expected)
+        measured, priors = fields.compute_fields_with_priors(
+            (unit,), binding, state=carried, daily_context=()
+        )
+        assert priors == (prior,)
+        assert _state(measured.state, K.INTRADAY_SCALE).values == window
+        assert dict(measured.fields[0].conditioning)[F.VOLATILITY_LEVEL] == value(
+            math.log(expected)
+        )
+    assert math.sqrt(truth / 78) == 1.0
+
+
+def test_intraday_fsum_only_applies_to_the_intraday_window() -> None:
+    with pytest.raises(e.UnsupportedSetting, match="overnight_scale.estimator"):
+        _run(
+            _config(F.VOLATILITY_LEVEL, overnight_scale=scale(estimator="rolling_rms_fsum")), bar()
+        )
+    cfg = _config(F.VOLATILITY_LEVEL, intraday_scale=scale(estimator="rolling_rms_fsum"))
+    assert _run(cfg, bar(), intraday=(0.0, 0.0))[0][F.VOLATILITY_LEVEL] == typed(S.UNDEFINED)
+    assert _run(cfg, bar(), intraday=(2.0, 2.0))[0][F.VOLATILITY_LEVEL] == value(math.log(2.0))
+    assert _run(cfg, bar())[0][F.VOLATILITY_LEVEL] == typed(S.UNINITIALIZED)
 
 
 def test_volatility_level_is_the_log_of_the_intraday_scale_including_the_bar() -> None:
