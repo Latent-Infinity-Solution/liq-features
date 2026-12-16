@@ -1049,6 +1049,11 @@ def test_halt_transition_lives_only_on_the_primitive_record() -> None:
     assert c.FieldId.INTRADAY_GAP in dict(halted.items())
 
 
+def test_as_traded_price_basis_has_a_distinct_wire_value() -> None:
+    assert c.PriceBasis("as_traded") is c.PriceBasis.AS_TRADED
+    assert json.dumps(c.PriceBasis.AS_TRADED) == '"as_traded"'
+
+
 def _observed(basis: c.PriceBasis, precision: Decimal | None) -> c.ObservedBar:
     """One neutral UNIT record (never a series); only basis and precision vary."""
     return c.ObservedBar(_context(), 1.0, 1.0, 1.0, 1.0, 1.0, None, None, basis, precision, "UNIT")

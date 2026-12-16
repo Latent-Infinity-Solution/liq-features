@@ -288,6 +288,7 @@ class PriceBasis(StrEnum):
     PROVIDER_ADJUSTED_AS_STORED = "provider_adjusted_as_stored"
     UNVERIFIED_RAW = "unverified_raw"  # DEV_SMOKE_ONLY with explicit basis uncertainty
     RELATIVE_ANCHOR = "relative_anchor"  # reconstructed path with an arbitrary anchor
+    AS_TRADED = "as_traded"  # historical transaction prices without corporate-action adjustments
 
 
 class HaltTransition(StrEnum):
